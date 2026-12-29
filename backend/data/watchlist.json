@@ -1,0 +1,63 @@
+{
+  "to_watch": [
+    {
+      "title": "Gullak",
+      "media_type": "tv",
+      "language": "hi",
+      "genre": "Family Comedy",
+      "notes": "Nostalgic middle-class Indian family banter in breezy ~25-min episodes."
+    },
+    {
+      "title": "The Nice Guys",
+      "media_type": "movie",
+      "language": "en",
+      "genre": "Action Comedy",
+      "notes": "Fast-talking 1970s neo-noir buddy comedy with zero dull moments."
+    },
+    {
+      "title": "Black Mirror",
+      "media_type": "tv",
+      "language": "en",
+      "genre": "Sci-Fi Anthology",
+      "notes": "Standalone dark-tech morality tales you can jump into anytime."
+    },
+    {
+      "title": "Shuddh Desi Romance",
+      "media_type": null,
+      "language": ""
+    }
+  ],
+  "watched": [
+    {
+      "title": "Panchayat",
+      "media_type": "tv",
+      "language": "hi",
+      "genre": "Comedy Drama",
+      "notes": "Warm, dry-humored rural slice-of-life with crisp ~35-min episodes."
+    },
+    {
+      "title": "Severance",
+      "media_type": "tv",
+      "language": "en",
+      "genre": "Sci-Fi Thriller",
+      "notes": "Razor-sharp workplace mystery with unsettling corporate satire."
+    },
+    {
+      "title": "Khakee: The Bihar Chapter",
+      "media_type": "tv",
+      "language": "hi",
+      "genre": "Crime Thriller",
+      "notes": "Gritty IPS vs. gangster cat-and-mouse drama rooted in real events."
+    },
+    {
+      "title": "Louis C.K.: Live at the Comedy Store",
+      "media_type": null,
+      "language": ""
+    },
+    {
+      "title": "My Teen Romantic Comedy SNAFU",
+      "media_type": null,
+      "language": ""
+    }
+  ]
+}

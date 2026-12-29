@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" class="watchlist-html">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watchlist — Next Watch</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="watchlist-body">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◆</span>
+      <div class="brand-text">
+        <h1>Next Watch</h1>
+        <span class="brand-sub">Your Watchlist &amp; Watched History</span>
+      </div>
+    </div>
+
+    <div class="constraints-pill" id="wl-summary-pill">
+      <span class="pill-dot"></span>
+      <span id="wl-summary-text">Loading watchlist...</span>
+    </div>
+
+    <div class="topbar-actions">
+      <a class="btn btn-primary" href="/" style="text-decoration:none;">
+        ← Back to Home
+      </a>
+    </div>
+  </header>
+
+  <main class="wl-page">
+    <!-- Hero Stats Strip -->
+    <section class="wl-hero" aria-label="Watchlist summary statistics">
+      <div class="wl-stat-card">
+        <span class="wl-stat-label">Total Tracked</span>
+        <span class="wl-stat-value" id="stat-total">0</span>
+      </div>
+      <div class="wl-stat-card">
+        <span class="wl-stat-label">To Watch</span>
+        <span class="wl-stat-value accent" id="stat-to-watch">0</span>
+      </div>
+      <div class="wl-stat-card">
+        <span class="wl-stat-label">Watched</span>
+        <span class="wl-stat-value emerald" id="stat-watched">0</span>
+      </div>
+      <div class="wl-stat-card">
+        <span class="wl-stat-label">Queue Progress</span>
+        <div class="wl-progress-track">
+          <div class="wl-progress-fill" id="progress-fill"></div>
+        </div>
+        <span class="wl-progress-meta" id="progress-meta">0% completed</span>
+      </div>
+    </section>
+
+    <!-- Add Title Card -->
+    <section class="wl-add-card" aria-label="Add new title to watchlist">
+      <h2 class="wl-add-card-title">Add to Queue</h2>
+      <form class="wl-add-bar" id="wl-add-form" autocomplete="off">
+        <input type="text" id="wl-add-title" placeholder="Title (e.g. Paatal Lok, Knives Out)" required />
+        <select id="wl-add-type">
+          <option value="">Auto-detect</option>
+          <option value="tv">TV / Web Series</option>
+          <option value="movie">Movie</option>
+        </select>
+        <input type="text" id="wl-add-lang" placeholder="Lang (hi, en)" />
+        <input type="text" id="wl-add-genre" placeholder="Genre (Thriller, Comedy)" />
+        <button class="btn btn-primary" type="submit">+ Add Title</button>
+      </form>
+    </section>
+
+    <!-- Search & Filter Toolbar -->
+    <section class="wl-toolbar" aria-label="Filter watchlist">
+      <input
+        type="search"
+        id="wl-search"
+        class="wl-search-input"
+        placeholder="Search by title, genre, or note..."
+      />
+      <div class="wl-filter-chips" role="group" aria-label="Quick filters">
+        <button class="wl-filter-chip active" type="button" data-filter="all">All</button>
+        <button class="wl-filter-chip" type="button" data-filter="tv">Series</button>
+        <button class="wl-filter-chip" type="button" data-filter="movie">Movies</button>
+        <button class="wl-filter-chip" type="button" data-filter="hi">Hindi</button>
+        <button class="wl-filter-chip" type="button" data-filter="en">English</button>
+      </div>
+    </section>
+
+    <!-- Two-Column Lists -->
+    <div class="wl-columns">
+      <section class="wl-section" aria-label="To watch list">
+        <div class="wl-section-header">
+          <div class="wl-section-title-group">
+            <span class="wl-section-dot"></span>
+            <h2>To Watch</h2>
+          </div>
+          <span class="wl-count-badge" id="to-watch-count">0</span>
+        </div>
+        <div class="wl-list" id="to-watch-list"></div>
+      </section>
+
+      <section class="wl-section" aria-label="Watched list">
+        <div class="wl-section-header">
+          <div class="wl-section-title-group">
+            <span class="wl-section-dot watched"></span>
+            <h2>Watched</h2>
+          </div>
+          <span class="wl-count-badge" id="watched-count">0</span>
+        </div>
+        <div class="wl-list" id="watched-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const toWatchList = document.getElementById("to-watch-list");
+      const watchedList = document.getElementById("watched-list");
+      const toWatchCount = document.getElementById("to-watch-count");
+      const watchedCount = document.getElementById("watched-count");
+      const statTotal = document.getElementById("stat-total");
+      const statToWatch = document.getElementById("stat-to-watch");
+      const statWatched = document.getElementById("stat-watched");
+      const progressFill = document.getElementById("progress-fill");
+      const progressMeta = document.getElementById("progress-meta");
+      const summaryText = document.getElementById("wl-summary-text");
+      const addForm = document.getElementById("wl-add-form");
+      const searchInput = document.getElementById("wl-search");
+      const toastEl = document.getElementById("toast");
+
+      let rawData = { to_watch: [], watched: [] };
+      let activeFilter = "all";
+      let toastTimer = null;
+
+      const showToast = (msg) => {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+      };
+
+      const esc = (v) => {
+        const d = document.createElement("div");
+        d.textContent = v == null ? "" : String(v);
+        return d.innerHTML;
+      };
+
+      function matchesFilter(item, query) {
+        if (activeFilter === "tv" && item.media_type !== "tv") return false;
+        if (activeFilter === "movie" && item.media_type !== "movie") return false;
+        if (activeFilter === "hi" && (item.language || "").toLowerCase() !== "hi") return false;
+        if (activeFilter === "en" && (item.language || "").toLowerCase() !== "en") return false;
+        if (query) {
+          const hay = `${item.title || ""} ${item.genre || ""} ${item.notes || ""} ${item.language || ""}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      }
+
+      function renderItem(item, isWatched) {
+        const title = item.title || "Untitled";
+        const initial = title.trim().charAt(0).toUpperCase() || "•";
+        const isMovie = item.media_type === "movie";
+        const typeLabel = item.media_type === "tv" ? "Series" : isMovie ? "Movie" : "";
+        const lang = (item.language || "").toUpperCase();
+        const genre = item.genre || "";
+        const notes = item.notes || "";
+
+        return `
+          <article class="wl-item ${isMovie ? "is-movie" : ""} ${isWatched ? "is-watched" : ""}">
+            <div class="wl-item-left">
+              <div class="wl-avatar" aria-hidden="true">${esc(initial)}</div>
+              <div class="wl-item-main">
+                <h3 class="wl-item-title">${esc(title)}</h3>
+                <div class="wl-item-meta">
+                  ${typeLabel ? `<span class="badge badge-runtime">${esc(typeLabel)}</span>` : ""}
+                  ${lang ? `<span class="badge badge-runtime">${esc(lang)}</span>` : ""}
+                  ${genre ? `<span class="badge badge-source">${esc(genre)}</span>` : ""}
+                </div>
+                ${notes ? `<p class="wl-item-notes">${esc(notes)}</p>` : ""}
+              </div>
+            </div>
+            ${
+              isWatched
+                ? `<button class="btn wl-unwatch-btn" type="button" data-unwatch="${esc(title)}">↺ To Watch</button>`
+                : `<button class="btn wl-mark-btn" type="button" data-watch="${esc(title)}">✓ Mark Watched</button>`
+            }
+          </article>
+        `;
+      }
+
+      function renderAll() {
+        const query = (searchInput.value || "").trim().toLowerCase();
+        const allToWatch = rawData.to_watch || [];
+        const allWatched = rawData.watched || [];
+        const total = allToWatch.length + allWatched.length;
+        const pct = total ? Math.round((allWatched.length / total) * 100) : 0;
+
+        statTotal.textContent = total;
+        statToWatch.textContent = allToWatch.length;
+        statWatched.textContent = allWatched.length;
+        progressFill.style.width = `${pct}%`;
+        progressMeta.textContent = `${pct}% completed`;
+        summaryText.textContent = `${allToWatch.length} to watch · ${allWatched.length} watched`;
+
+        const filteredToWatch = allToWatch.filter((i) => matchesFilter(i, query));
+        const filteredWatched = allWatched.filter((i) => matchesFilter(i, query));
+
+        toWatchCount.textContent = filteredToWatch.length;
+        watchedCount.textContent = filteredWatched.length;
+
+        toWatchList.innerHTML = filteredToWatch.length
+          ? filteredToWatch.map((i) => renderItem(i, false)).join("")
+          : `<div class="wl-empty">${total ? "No matching titles in To Watch." : "No titles queued yet — add one above!"}</div>`;
+
+        watchedList.innerHTML = filteredWatched.length
+          ? filteredWatched.map((i) => renderItem(i, true)).join("")
+          : `<div class="wl-empty">${allWatched.length ? "No matching titles in Watched." : "Nothing marked watched yet."}</div>`;
+      }
+
+      async function loadWatchlist() {
+        try {
+          const resp = await fetch("/api/watchlist");
+          rawData = await resp.json();
+          renderAll();
+        } catch {
+          summaryText.textContent = "Failed to load watchlist";
+        }
+      }
+
+      searchInput.addEventListener("input", renderAll);
+
+      document.querySelectorAll(".wl-filter-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll(".wl-filter-chip").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+          activeFilter = chip.dataset.filter || "all";
+          renderAll();
+        });
+      });
+
+      toWatchList.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-watch]");
+        if (!btn) return;
+        const title = btn.dataset.watch;
+        try {
+          const resp = await fetch("/api/watched", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title }),
+          });
+          if (!resp.ok) throw new Error("Failed to mark watched");
+          showToast(`Moved "${title}" to Watched`);
+          await loadWatchlist();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      watchedList.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-unwatch]");
+        if (!btn) return;
+        const title = btn.dataset.unwatch;
+        try {
+          const resp = await fetch("/api/unwatched", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title }),
+          });
+          if (!resp.ok) throw new Error("Failed to move back to To Watch");
+          showToast(`Moved "${title}" back to To Watch`);
+          await loadWatchlist();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      addForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = document.getElementById("wl-add-title").value.trim();
+        const media_type = document.getElementById("wl-add-type").value || null;
+        const language = document.getElementById("wl-add-lang").value.trim() || null;
+        const genre = document.getElementById("wl-add-genre").value.trim() || null;
+        if (!title) return;
+
+        try {
+          const resp = await fetch("/api/watchlist", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title, media_type, language, genre }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.detail || "Could not add title");
+          addForm.reset();
+          showToast(data.added ? `Added "${title}"` : `"${title}" is already in watchlist`);
+          await loadWatchlist();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      loadWatchlist();
+    })();
+  </script>
+</body>
+</html>
